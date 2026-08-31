@@ -1,0 +1,4 @@
+{"task_id":"GRAPH-001","required_facts":["api.Handler.CreateOrder calls service.OrderService.Create","Create calls domain.Repository.Save","notification is optional and follows persistence","worker.Registry.Dispatch is a runtime string edge"]}
+{"task_id":"GRAPH-002","required_facts":["Repository interface declaration","Memory and AuditRepository implementations","Create, CreateBatch and direct store test callers","noise.go comment/string is not a semantic reference"]}
+{"task_id":"GRAPH-003","required_facts":["Register stores string-keyed handlers","Dispatch performs runtime lookup","unknown key returns error","behavior test is needed"]}
+{"task_id":"GRAPH-004","required_facts":["persistence precedes notification","wrapped error is observable","behavior test and go test are required"]}

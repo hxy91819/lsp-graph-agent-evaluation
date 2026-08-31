@@ -1,0 +1,9 @@
+{
+  "fixture": "fixtures/go-navigation",
+  "scope_policy": "natural-package-boundaries",
+  "build_repetitions": 2,
+  "require_normalized_hash_match": true,
+  "allow_source_fallback": true,
+  "record": ["node_count", "edge_count", "coverage", "edge_type", "probe", "rss", "wall_seconds", "network"],
+  "dynamic_edges": "diagnostic_only"
+}

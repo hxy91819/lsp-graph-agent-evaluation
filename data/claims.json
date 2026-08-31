@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "as_of": "2026-08-31",
+  "claims": [
+    {
+      "claim_id": "C-LSP-001",
+      "claim": "The private Go pilot observed no attributable end-to-end benefit from the LSP-plus-guidance bundle.",
+      "scope": "one model, one private Go repository, landmark-rich read tasks and two write tasks",
+      "status": "observed_with_major_caveats",
+      "confidence": "medium-low",
+      "evidence": ["data/lsp-pilot-summary.csv", "docs/results.md"],
+      "counterevidence": ["Guidance and capability were bundled", "A was not strict capability isolation", "fixed A-to-BG order and cache contamination", "non-blind near-ceiling quality score"],
+      "falsifier": "A preregistered randomized 2x2 study shows a practically meaningful D-minus-B or C-minus-A improvement with hidden behavior tests and backend-valid calls."
+    },
+    {
+      "claim_id": "C-LSP-002",
+      "claim": "Making an LSP tool available did not guarantee natural adoption in the pilot.",
+      "scope": "tested pi/model/task combination",
+      "status": "observed",
+      "confidence": "medium",
+      "evidence": ["docs/process.md", "docs/findings.md"],
+      "counterevidence": ["Small number of natural-adoption probes", "other models and interfaces may adopt differently"],
+      "falsifier": "Repeated unguided runs across the same task distribution show high backend-valid adoption."
+    },
+    {
+      "claim_id": "C-GRAPH-001",
+      "claim": "Across the anonymized studies, Graphify did not show a stable quality, token, latency, and error benefit at the same time.",
+      "scope": "the listed internal studies only",
+      "status": "observed_cross_study_pattern",
+      "confidence": "medium",
+      "evidence": ["data/graph-studies-summary.csv", "docs/results.md"],
+      "counterevidence": ["Go v3 had higher raw completion and lower total wall", "some tasks gained one fact point", "studies differ in protocol and failure modes"],
+      "falsifier": "Independent preregistered studies reproduce a positive paired ITT across multiple repositories and models with complete outcome coverage."
+    },
+    {
+      "claim_id": "C-MECH-001",
+      "claim": "Navigation may be a small share of the remaining bottleneck when lexical search and compiler/test feedback are already strong.",
+      "scope": "mechanism hypothesis",
+      "status": "inferred_not_proven",
+      "confidence": "medium-low",
+      "evidence": ["docs/theory.md", "external:arxiv:2608.13568"],
+      "counterevidence": ["No phase-level mediation timing in the local pilot", "high-noise and unknown-landmark tasks may reverse the effect"],
+      "falsifier": "Phase-instrumented studies show localization dominates time/errors and semantic tools reliably reduce end-to-end failures."
+    },
+    {
+      "claim_id": "C-UNIVERSAL-001",
+      "claim": "LSP is universally useless for coding agents.",
+      "scope": "all agents, languages, tasks and interfaces",
+      "status": "rejected_overclaim",
+      "confidence": "high",
+      "evidence": ["docs/findings.md", "docs/sources.md"],
+      "counterevidence": ["positive high-noise reference tasks", "decoding-time/static-constraint integrations", "weak-model and long-session regimes"],
+      "falsifier": "Not applicable: the universal claim is already contradicted by conditional positive evidence."
+    }
+  ]
+}

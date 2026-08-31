@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hxy91819/lsp-graph-agent-evaluation/schemas/scorecard.schema.json",
+  "title": "Blind scorecard row",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["study_id", "task_id", "condition", "repeat", "eligible", "quality", "critical_error"],
+  "properties": {
+    "study_id": {"type": "string"},
+    "task_id": {"type": "string"},
+    "condition": {"type": "string"},
+    "repeat": {"type": "integer", "minimum": 1},
+    "eligible": {"type": "boolean"},
+    "quality": {"type": ["number", "null"], "minimum": 0},
+    "critical_error": {"type": ["boolean", "null"]},
+    "judge_id": {"type": ["string", "null"]},
+    "adjudicated": {"type": "boolean"},
+    "rationale": {"type": ["string", "null"]}
+  }
+}

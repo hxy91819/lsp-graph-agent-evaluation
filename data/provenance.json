@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "release": "0.1.0",
+  "as_of": "2026-08-31",
+  "public_scope": {
+    "analysis": "recomputed or normalized from locally retained study notes and run metadata",
+    "exact_private_rerun": "unavailable",
+    "public_protocol_replication": "ready_with_user_supplied_agent"
+  },
+  "privacy": {
+    "private_source_trees": "withheld",
+    "raw_sessions": "withheld",
+    "provider_credentials": "withheld",
+    "third_party_binaries": "withheld",
+    "absolute_paths_and_internal_identifiers": "redacted"
+  },
+  "source_ids": [
+    {"id": "LSP-PILOT-AGG", "kind": "anonymized_aggregate", "exact_source_public": false},
+    {"id": "GRAPH-ROUND-AGG", "kind": "anonymized_aggregate", "exact_source_public": false},
+    {"id": "PUBLIC-FIXTURE", "kind": "original_fixture", "exact_source_public": true}
+  ]
+}

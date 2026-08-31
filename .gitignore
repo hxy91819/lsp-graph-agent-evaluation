@@ -1,0 +1,40 @@
+# Python and local tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Agent/provider secrets and local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.token
+*credentials*
+*secrets*
+
+# Runtime output (publish only reviewed aggregate files)
+runs/
+artifacts/
+raw/
+logs/
+*.jsonl.tmp
+*.session.jsonl
+*.stdout
+*.stderr
+
+# Build output
+bin/
+dist/
+coverage/
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

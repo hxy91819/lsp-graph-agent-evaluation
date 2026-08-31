@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hxy91819/lsp-graph-agent-evaluation/schemas/health-gate.schema.json",
+  "title": "Semantic tool health gate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "backend", "workspace_root", "initialize", "checks", "pass"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "backend": {"type": "string"},
+    "workspace_root": {"type": "string"},
+    "initialize": {"type": "boolean"},
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbols", "definition", "references", "hover", "diagnostics"],
+      "properties": {
+        "symbols": {"type": "boolean"},
+        "definition": {"type": "boolean"},
+        "references": {"type": "boolean"},
+        "hover": {"type": "boolean"},
+        "diagnostics": {"type": "boolean"}
+      }
+    },
+    "pass": {"type": "boolean"},
+    "cold_start": {"type": ["boolean", "null"]},
+    "index_age_ms": {"type": ["integer", "null"], "minimum": 0},
+    "error_class": {"type": ["string", "null"]}
+  }
+}

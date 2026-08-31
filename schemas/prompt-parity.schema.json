@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hxy91819/lsp-graph-agent-evaluation/schemas/prompt-parity.schema.json",
+  "title": "Prompt parity report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "conditions", "pass"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "task_id": {"type": "string"},
+    "conditions": {"type": "object", "additionalProperties": {"type": "object"}},
+    "common_bytes_equal": {"type": "boolean"},
+    "condition_delta_paths": {"type": "array", "items": {"type": "string"}},
+    "pass": {"type": "boolean"},
+    "notes": {"type": ["string", "null"]}
+  }
+}

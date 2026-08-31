@@ -1,0 +1,5 @@
+study_id,repo_class,scope_count,coverage,extracted_edge_support,inferred_edge_support,build_wall_seconds,network_connects,health_interpretation
+gfx-v2-go,private_go_large,23,"not published; scope manifests passed","sample passed","not independently complete",~90,0,"merged graph health passed; cross-scope edges were absent"
+gfx-v2-python,private_python_large,1,"100% selected Python scope","10/10","10/10",~490,0,"health passed; graph was not a task outcome"
+gfx-legacy-ts,public_ts_large,3,"100% selected TS/TSX scopes","10/10 each","8-9/10 each",~960,0,"health passed with inferred-edge counterexamples"
+gfx-v3-go,private_go_large,1,"not published","diagnostic only","diagnostic only",23.33,0,"one-time build; machine health passed"

@@ -1,0 +1,6 @@
+{
+  "description": "Generic adapter contract; no provider or secret is embedded.",
+  "tool_prefixes": ["lsp_"],
+  "backend_fields": ["backend", "backend_valid", "fallback", "starting", "no_server", "empty", "error_class"],
+  "must_not_claim": ["backend_valid_from_tool_name_only", "health_smoke_equals_task_success"]
+}

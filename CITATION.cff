@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "LSP and Code-Graph Tools for Coding Agents: Reproducible Evaluation Kit"
+message: "If this repository informs your work, please cite it."
+type: software
+authors:
+  - family-names: Huang
+    given-names: Mason
+    email: masonxhuang@proton.me
+version: 0.1.0
+date-released: 2026-08-31
+repository-code: "https://github.com/hxy91819/lsp-graph-agent-evaluation"
+license: MIT
+keywords:
+  - coding agents
+  - LSP
+  - code search
+  - code graphs
+  - reproducible evaluation

@@ -1,0 +1,6 @@
+{
+  "description": "Example only; verify the extension's schema and server readiness policy.",
+  "autoStart": ["go"],
+  "required_health": ["workspace_root", "initialize", "symbols", "definition", "references", "hover", "diagnostics"],
+  "on_failure": "mark_treatment_unavailable_and_fallback_to_rg"
+}

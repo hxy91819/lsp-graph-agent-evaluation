@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hxy91819/lsp-graph-agent-evaluation/schemas/event.schema.json",
+  "title": "Sanitized tool event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "kind", "at_ms"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 0},
+    "kind": {"enum": ["agent_turn", "shell", "read", "lsp", "graph", "build", "test", "final", "error"]},
+    "at_ms": {"type": "integer", "minimum": 0},
+    "tool": {"type": ["string", "null"]},
+    "backend": {"type": ["string", "null"]},
+    "backend_valid": {"type": ["boolean", "null"]},
+    "result_class": {"type": ["string", "null"]},
+    "relative_path_count": {"type": ["integer", "null"], "minimum": 0},
+    "response_bytes": {"type": ["integer", "null"], "minimum": 0}
+  }
+}

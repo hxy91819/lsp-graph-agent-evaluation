@@ -1,0 +1,12 @@
+study_id,metric,baseline_value,treatment_value,unit,n_observations,interpretation,provenance_status
+lsp-private-go,wall_total,4176,3823,seconds,10,"BG minus A is descriptive only; fixed order, guidance and cache confound",recomputed_from_run_metadata
+lsp-private-go,wall_pair_wins,4,6,count,10,"Treatment faster in 6 of 10 pairs; sign test is not significant",recomputed_from_run_metadata
+lsp-private-go,wall_pair_median_delta,,-17,seconds,10,"Median of BG minus A",recomputed_from_run_metadata
+lsp-private-go,input_tokens,452338,455375,tokens,10,"Input nearly unchanged",recomputed_from_extracts_mixed_provenance
+lsp-private-go,output_tokens,89847,101914,tokens,10,"Treatment output higher",recomputed_from_extracts_mixed_provenance
+lsp-private-go,reasoning_tokens,57516,68306,tokens,10,"Treatment reasoning field higher",recomputed_from_extracts_mixed_provenance
+lsp-private-go,cache_read_tokens,4277632,6921920,tokens,10,"Large order/cache contamination signal",recomputed_from_extracts_mixed_provenance
+lsp-private-go,lsp_tool_events_read,0,59,events,10,"Attempts include fallback, starting, empty and failures",tool_name_count
+lsp-private-go,lsp_tool_events_write,0,20,events,2,"Write runs do not share the same extractor",tool_name_count
+lsp-private-go,semantic_style_candidates,0,44,events,79,"Mixed read/write manual classification; not proven backend-valid",manual_response_classification
+lsp-private-go,write_build_test_pass,2,2,runs,2,"Finite build/test gate only; semantic correctness unknown",verifier_return_codes

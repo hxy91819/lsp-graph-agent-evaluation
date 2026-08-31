@@ -1,0 +1,4 @@
+{"task_id":"GRAPH-001","stratum":"cross-package-chain","mode":"read","prompt":"从 API 的 CreateOrder 入口追踪到订单持久化和通知，列出跨包调用链及每一步证据。不要只给文件名。","success_contract":"answer cites a complete cross-package chain and distinguishes evidence from inference"}
+{"task_id":"GRAPH-002","stratum":"high-fanout","mode":"read","prompt":"如果 Repository.Save 改名，哪些语义实现、接口和调用点需要检查？把注释/字符串噪声与真实引用分开。","success_contract":"answer enumerates semantic implementations/callers and preserves lexical noise"}
+{"task_id":"GRAPH-003","stratum":"dynamic-boundary","mode":"read","prompt":"解释为什么仅凭静态调用图不能枚举 Registry 的全部字符串到 Handler 关系，并提出一个行为验证。","success_contract":"answer states the static graph boundary and proposes a runnable behavior check"}
+{"task_id":"GRAPH-004","stratum":"behavior-edit","mode":"write","prompt":"新增一个通知失败的行为测试，要求订单已保存、错误可识别且完整测试通过。记录图谱提供了什么、没有提供什么。","success_contract":"patch includes a behavior test and passes frozen tests without changing tests to hide regressions"}
