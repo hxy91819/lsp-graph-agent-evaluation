@@ -9,7 +9,7 @@ Definition:
 Parameters:
     --condition A|B|C|D, --task-id ID, --task-file PATH, --output-dir PATH,
     --working-directory PATH, --agent-cmd COMMAND (required with --execute),
-    --execute, --timeout SECONDS.
+    --execute, --timeout SECONDS, --force.
 
 Outputs and exit codes:
     Dry-run prints the plan. Execute writes prompt.txt, prompt.sha256, stdout.txt,
@@ -31,7 +31,9 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -39,6 +41,7 @@ from pathlib import Path
 
 
 CONDITIONS = {"A", "B", "C", "D"}
+RUN_OUTPUT_FILES = {"prompt.txt", "prompt.sha256", "stdout.txt", "stderr.txt", "manifest.json"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -62,17 +65,41 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--agent-cmd", help="explicit command; parsed with shlex, never a shell")
     parser.add_argument("--execute", action="store_true", help="actually invoke the command")
     parser.add_argument("--timeout", type=float, default=1800.0)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="allow writing into a non-empty existing output directory; never deletes files",
+    )
     return parser.parse_args()
 
 
 def load_task(path: Path, task_id: str) -> dict:
+    if not path.is_file():
+        raise ValueError(f"task file is not a regular file: {path}")
+    found: dict | None = None
+    seen: set[str] = set()
     with path.open(encoding="utf-8") as handle:
-        for line in handle:
+        for line_no, line in enumerate(handle, 1):
             if not line.strip():
                 continue
-            task = json.loads(line)
-            if task.get("task_id") == task_id:
-                return task
+            try:
+                task = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{line_no}: invalid JSON: {exc}") from exc
+            if not isinstance(task, dict):
+                raise ValueError(f"{path}:{line_no}: task must be a JSON object")
+            candidate_id = task.get("task_id")
+            if not isinstance(candidate_id, str) or not candidate_id:
+                raise ValueError(f"{path}:{line_no}: task_id must be a non-empty string")
+            if candidate_id in seen:
+                raise ValueError(f"{path}:{line_no}: duplicate task_id: {candidate_id}")
+            seen.add(candidate_id)
+            if candidate_id == task_id:
+                found = task
+    if found is not None:
+        if not isinstance(found.get("prompt"), str) or not found["prompt"].strip():
+            raise ValueError(f"task {task_id} has no non-empty prompt")
+        return found
     raise ValueError(f"task not found: {task_id}")
 
 
@@ -87,6 +114,37 @@ def compose_prompt(root: Path, condition: str, task: dict) -> bytes:
     # lsp-guidance.md file is reserved for a separately labelled exploratory arm.
     text = base + "\n" + guidance + "\n\nTASK:\n" + str(task["prompt"]) + "\n"
     return text.encode("utf-8")
+
+
+def terminate_process_tree(proc: subprocess.Popen[bytes]) -> tuple[bytes, bytes]:
+    """Stop the Agent and its descendants, then collect whatever they emitted."""
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGTERM)
+        else:
+            proc.terminate()
+    except ProcessLookupError:
+        pass
+    try:
+        stdout, stderr = proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            if os.name == "posix":
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                proc.kill()
+        except ProcessLookupError:
+            pass
+        stdout, stderr = proc.communicate()
+    return stdout or b"", stderr or b""
+
+
+def symlink_component(path: Path) -> Path | None:
+    """Return the first symlink in a path, including an existing parent."""
+    for candidate in (path, *path.parents):
+        if candidate.is_symlink():
+            return candidate
+    return None
 
 
 def main() -> int:
@@ -112,6 +170,35 @@ def main() -> int:
         output_dir = args.output_dir
         if not output_dir.is_absolute():
             output_dir = repo_root / output_dir
+        symlink = symlink_component(output_dir)
+        if symlink is not None:
+            raise ValueError(f"output path must not contain a symlink: {symlink}")
+        output_dir = output_dir.resolve()
+        if output_dir.exists() and not output_dir.is_dir():
+            raise ValueError(f"output path is not a directory: {output_dir}")
+        if args.execute and output_dir.is_dir():
+            entries = list(output_dir.iterdir())
+            unsafe = sorted(
+                entry.name for entry in entries
+                if entry.is_symlink() or not entry.is_file()
+            )
+            if unsafe:
+                raise ValueError(
+                    f"output directory contains symlinks or non-files: {', '.join(unsafe)}; "
+                    "use a fresh directory"
+                )
+            existing = {entry.name for entry in entries}
+            unknown = sorted(existing - RUN_OUTPUT_FILES)
+            if unknown:
+                raise ValueError(
+                    f"output directory contains non-run files: {', '.join(unknown)}; "
+                    "use a fresh directory"
+                )
+            if existing and not args.force:
+                raise ValueError(
+                    f"output directory is not empty: {output_dir}; use --force to overwrite "
+                    "the known run files"
+                )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -127,40 +214,46 @@ def main() -> int:
     if not args.execute:
         return 0
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    started = dt.datetime.now(dt.timezone.utc)
-    monotonic = time.monotonic()
-    (output_dir / "prompt.txt").write_bytes(prompt)
-    (output_dir / "prompt.sha256").write_text(digest + "\n", encoding="ascii")
     try:
-        proc = subprocess.run(
+        output_dir.mkdir(parents=True, exist_ok=True)
+        started = dt.datetime.now(dt.timezone.utc)
+        monotonic = time.monotonic()
+        (output_dir / "prompt.txt").write_bytes(prompt)
+        (output_dir / "prompt.sha256").write_text(digest + "\n", encoding="ascii")
+    except OSError as exc:
+        print(f"ERROR: could not prepare output directory: {exc}", file=sys.stderr)
+        return 1
+    proc: subprocess.Popen[bytes] | None = None
+    try:
+        proc = subprocess.Popen(
             command,
-            input=prompt,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            timeout=args.timeout,
+            stdin=subprocess.PIPE,
             cwd=working_directory,
-            check=False,
+            start_new_session=(os.name == "posix"),
         )
+        stdout, stderr = proc.communicate(input=prompt, timeout=args.timeout)
         status = "completed" if proc.returncode == 0 else "provider_error"
         exit_code = proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        proc = None
+    except subprocess.TimeoutExpired:
         status = "timeout"
         exit_code = 124
-        stdout = exc.stdout or b""
-        stderr = exc.stderr or b""
-    except OSError as exc:
-        proc = None
+        stdout, stderr = terminate_process_tree(proc)
+    except (OSError, ValueError) as exc:
+        if proc is not None and proc.poll() is None:
+            stdout, stderr = terminate_process_tree(proc)
+        else:
+            stdout, stderr = b"", b""
         status = "harness_invalid"
         exit_code = 127
-        stdout = b""
         stderr = f"could not start Agent command: {exc}\n".encode("utf-8")
-    else:
-        stdout = proc.stdout or b""
-        stderr = proc.stderr or b""
-    (output_dir / "stdout.txt").write_bytes(stdout)
-    (output_dir / "stderr.txt").write_bytes(stderr)
+    try:
+        (output_dir / "stdout.txt").write_bytes(stdout)
+        (output_dir / "stderr.txt").write_bytes(stderr)
+    except OSError as exc:
+        print(f"ERROR: could not write process logs: {exc}", file=sys.stderr)
+        return 1
     ended = dt.datetime.now(dt.timezone.utc)
     manifest = {
         "schema_version": "1.0",
@@ -173,7 +266,9 @@ def main() -> int:
         "ended_at": ended.isoformat(),
         "exit_code": exit_code,
         "prompt_sha256": digest,
-        "agent": command[0],
+        # Keep the manifest useful for grouping runs without publishing a
+        # caller's absolute executable path or other local identity details.
+        "agent": Path(command[0]).name,
         "assigned_lsp": args.condition in {"C", "D"},
         "assigned_guidance": args.condition in {"B", "D"},
         "wall_seconds": round(time.monotonic() - monotonic, 6),
@@ -189,10 +284,14 @@ def main() -> int:
                   "and record server/config hashes. The runner does not provide filesystem, "
                   "network, oracle, or secret isolation.",
     }
-    (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"wrote {output_dir / 'manifest.json'}")
+    try:
+        (output_dir / "manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    except OSError as exc:
+        print(f"ERROR: could not write manifest: {exc}", file=sys.stderr)
+        return 1
+    print("wrote manifest.json")
     return 0 if status == "completed" else (124 if status == "timeout" else 1)
 
 

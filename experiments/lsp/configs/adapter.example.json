@@ -1,6 +1,8 @@
 {
   "description": "Generic adapter contract; no provider or secret is embedded.",
   "tool_prefixes": ["lsp_"],
-  "backend_fields": ["backend", "backend_valid", "fallback", "starting", "no_server", "empty", "error_class"],
-  "must_not_claim": ["backend_valid_from_tool_name_only", "health_smoke_equals_task_success"]
+  "non_lsp_navigation_tools": ["code_overview", "ast_search"],
+  "tool_inventory_note": "Illustrative, not exhaustive; audit the actual registration table before claiming capability isolation.",
+  "backend_fields": ["backend", "backend_valid", "fallback", "server_starting", "no_server", "empty_result", "error_class"],
+  "must_not_claim": ["backend_valid_from_tool_name_only", "health_smoke_equals_task_success", "source_fallback_equals_graph_backend"]
 }

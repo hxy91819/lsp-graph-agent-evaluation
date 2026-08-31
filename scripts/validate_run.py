@@ -147,6 +147,8 @@ def validate(payload: dict, root: Path | None) -> list[str]:
                 candidate = (root / item).resolve()
                 if not candidate.is_relative_to(root):
                     errors.append(f"artifact path escapes root: {item!r}")
+                elif (root / item).is_symlink():
+                    errors.append(f"artifact path must not be a symlink: {item!r}")
                 elif not candidate.is_file():
                     errors.append(f"artifact file is missing: {item!r}")
     return errors
@@ -161,7 +163,7 @@ def main() -> int:
         errors = validate(payload, args.root)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         errors = [str(exc)]
-    result = {"valid": not errors, "manifest": str(args.manifest), "errors": errors}
+    result = {"valid": not errors, "manifest": args.manifest.name, "errors": errors}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if not errors else 1
 

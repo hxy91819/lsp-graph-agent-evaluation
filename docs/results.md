@@ -40,7 +40,7 @@
 | 自然 adoption | 无 guidance 几乎 0 次 | 工具在场不等于采用 |
 | 强 guidance adoption | 读 10/10、写 2/2 有 LSP 相关尝试 | guidance 改变策略；BG 不是 LSP-only |
 | 读任务 wall | A=4176s，BG=3823s；BG 6/10 快；均值差 −35.3s，median 差约 −17s | 顺序、缓存、server 温度和 guidance 未隔离，不能归因 |
-| 读 usage | input +0.67%；output +13.43%；reasoning +18.76%；cacheRead +61.82% | 不支持省 token；字段 provenance 不完整 |
+| 读 usage | input +0.67%；output +13.43%；reasoning +18.76%；cacheRead +61.82% | 这组字段不显示输入/推理字段节省；字段 provenance 不完整，不能映射为总成本 |
 | LSP 工具事件 | read 59、write 20；人工标记的语义样式候选 44/79 | 未逐 RPC 核验；不能写成 backend-valid 成功率 |
 | 写任务 | 两条件 build/test 返回 0 | verifier 不能证明行为正确或残留消除 |
 

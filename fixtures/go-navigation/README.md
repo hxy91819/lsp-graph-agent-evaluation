@@ -1,6 +1,8 @@
 # Public Go navigation fixture
 
-这是一个原创、可公开的小型多包 Go 项目，不代表任何生产代码。它故意包含：
+这是一个原创、可公开的小型多包 Go 项目（当前约十几个 Go 文件、约三百行），不代表
+任何生产代码。它是协议/健康门/行为验收的透明机制 fixture，不足以估计仓库规模效应。
+它故意包含：
 
 - `domain.Repository.Save` 的 interface/多实现/service/batch/test 多点引用；
 - `Save` 在注释和字符串中的词法噪声；

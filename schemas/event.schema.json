@@ -10,10 +10,18 @@
     "kind": {"enum": ["agent_turn", "shell", "read", "lsp", "graph", "build", "test", "final", "error"]},
     "at_ms": {"type": "integer", "minimum": 0},
     "tool": {"type": ["string", "null"]},
+    "attempted": {"type": ["boolean", "null"]},
     "backend": {"type": ["string", "null"]},
     "backend_valid": {"type": ["boolean", "null"]},
+    "fallback": {"type": ["boolean", "null"]},
+    "server_starting": {"type": ["boolean", "null"]},
+    "no_server": {"type": ["boolean", "null"]},
+    "empty_result": {"type": ["boolean", "null"]},
+    "error_class": {"type": ["string", "null"]},
     "result_class": {"type": ["string", "null"]},
     "relative_path_count": {"type": ["integer", "null"], "minimum": 0},
-    "response_bytes": {"type": ["integer", "null"], "minimum": 0}
+    "response_bytes": {"type": ["integer", "null"], "minimum": 0},
+    "server_id": {"type": ["string", "null"]},
+    "index_age_ms": {"type": ["integer", "null"], "minimum": 0}
   }
 }

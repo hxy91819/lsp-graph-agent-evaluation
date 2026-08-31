@@ -1,0 +1,387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hxy91819/lsp-graph-agent-evaluation/schemas/lsp-health.schema.json",
+  "title": "Direct LSP health probe result",
+  "description": "A redacted result from the dependency-free stdio LSP health probe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "classification",
+    "server",
+    "workspace",
+    "lifecycle",
+    "capabilities",
+    "checks",
+    "stderr",
+    "messages"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "status": {
+      "enum": [
+        "healthy",
+        "partial",
+        "server_starting",
+        "no_server",
+        "protocol_error",
+        "request_error"
+      ]
+    },
+    "error": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend",
+        "backend_valid",
+        "fallback",
+        "server_starting",
+        "no_server",
+        "request_failed"
+      ],
+      "properties": {
+        "backend": {
+          "const": "direct-lsp"
+        },
+        "backend_valid": {
+          "type": "boolean"
+        },
+        "fallback": {
+          "const": "not_applicable"
+        },
+        "server_starting": {
+          "type": "boolean"
+        },
+        "no_server": {
+          "type": "boolean"
+        },
+        "request_failed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "command_argv",
+        "server_info"
+      ],
+      "properties": {
+        "program": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "command_argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "server_info": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root_role",
+        "file",
+        "language_id"
+      ],
+      "properties": {
+        "root_role": {
+          "const": "probe-root"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"
+        },
+        "language_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spawn",
+        "initialize",
+        "initialized",
+        "shutdown",
+        "process_group_cleanup",
+        "exit_code",
+        "spawn_ms",
+        "initialize_ms",
+        "shutdown_ms",
+        "total_ms"
+      ],
+      "properties": {
+        "spawn": {
+          "enum": [
+            "not_attempted",
+            "ok",
+            "command_not_found",
+            "spawn_error"
+          ]
+        },
+        "initialize": {
+          "enum": [
+            "not_attempted",
+            "ok",
+            "timeout_alive",
+            "timeout_exited",
+            "peer_closed",
+            "protocol_error",
+            "rpc_error",
+            "invalid_result"
+          ]
+        },
+        "initialized": {
+          "type": "boolean"
+        },
+        "shutdown": {
+          "enum": [
+            "not_attempted",
+            "already_exited",
+            "graceful",
+            "forced",
+            "forced_timeout"
+          ]
+        },
+        "process_group_cleanup": {
+          "enum": [
+            "not_attempted",
+            "already_exited",
+            "graceful",
+            "forced",
+            "forced_timeout"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "spawn_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "initialize_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "shutdown_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "total_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documentSymbolProvider": {
+          "type": "boolean"
+        },
+        "definitionProvider": {
+          "type": "boolean"
+        },
+        "referencesProvider": {
+          "type": "boolean"
+        },
+        "hoverProvider": {
+          "type": "boolean"
+        },
+        "workspaceSymbolProvider": {
+          "type": "boolean"
+        },
+        "diagnosticProvider": {
+          "type": "boolean"
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "method",
+          "status",
+          "elapsed_ms",
+          "result_count",
+          "capability_advertised",
+          "rpc_error_code"
+        ],
+        "properties": {
+          "name": {
+            "enum": [
+              "documentSymbol",
+              "definition",
+              "references",
+              "hover",
+              "diagnostics"
+            ]
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "not_run",
+              "ok",
+              "empty",
+              "unsupported",
+              "timeout",
+              "server_closed",
+              "protocol_error",
+              "rpc_error",
+              "not_observed"
+            ]
+          },
+          "elapsed_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "result_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "capability_advertised": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rpc_error_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "stderr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bytes_observed",
+        "sha256_prefix",
+        "nonempty",
+        "raw_included"
+      ],
+      "properties": {
+        "bytes_observed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256_prefix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "nonempty": {
+          "type": "boolean"
+        },
+        "raw_included": {
+          "const": false
+        }
+      }
+    },
+    "messages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notifications",
+        "server_requests",
+        "unknown_notifications",
+        "unexpected_messages"
+      ],
+      "properties": {
+        "notifications": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "server_requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_notifications": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unexpected_messages": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

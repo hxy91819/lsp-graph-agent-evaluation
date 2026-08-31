@@ -1,10 +1,14 @@
 import csv
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+from scripts import validate_public_bundle as public_bundle
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +24,41 @@ class PublicBundleTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    @unittest.skipUnless(os.name == "posix", "symlink safety test requires POSIX")
+    def test_manifest_writer_rejects_output_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            keep = root / "keep.txt"
+            keep.write_text("must remain\n", encoding="utf-8")
+            link = root / "PUBLIC-MANIFEST.sha256"
+            try:
+                link.symlink_to(keep)
+            except (NotImplementedError, OSError):
+                self.skipTest("symlinks are unavailable on this platform")
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/write_public_manifest.py"),
+                 "--root", str(root), "--output", str(link)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("symlink", proc.stderr)
+            self.assertEqual(keep.read_text(encoding="utf-8"), "must remain\n")
+
+    @unittest.skipUnless(os.name == "posix", "symlink safety test requires POSIX")
+    def test_fixture_symlink_is_rejected_before_go_execution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "go.mod").write_text("module outside\n", encoding="utf-8")
+            fixtures = root / "fixtures"
+            fixtures.mkdir()
+            (fixtures / "go-navigation").symlink_to(outside, target_is_directory=True)
+            with mock.patch.object(public_bundle.subprocess, "run") as run:
+                with self.assertRaises(ValueError):
+                    public_bundle.check_fixture(root)
+            run.assert_not_called()
 
     def test_run_validator_accepts_completed_manifest(self):
         manifest = {
@@ -186,6 +225,117 @@ class PublicBundleTests(unittest.TestCase):
         self.assertTrue(manifest["assigned_guidance"])
         self.assertIsNone(manifest["adoption_attempted"])
         self.assertIsNone(manifest["backend_valid"])
+
+    def test_runner_dry_run_does_not_require_empty_output_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "existing"
+            output.mkdir()
+            (output / "prior.txt").write_text("keep\n", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "experiments/lsp/runners/run-agent.py"),
+                 "--condition", "A", "--task-id", "LSP-001",
+                 "--task-file", "experiments/lsp/tasks/tasks.jsonl",
+                 "--output-dir", str(output)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_runner_rejects_stale_output_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "run"
+            output.mkdir()
+            (output / "events.jsonl").write_text("old\n", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "experiments/lsp/runners/run-agent.py"),
+                 "--condition", "A", "--task-id", "LSP-001",
+                 "--task-file", "experiments/lsp/tasks/tasks.jsonl",
+                 "--output-dir", str(output), "--agent-cmd", "python3 -c 'pass'",
+                 "--execute", "--force"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("non-run files", proc.stderr)
+
+    def test_runner_rejects_output_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "target"
+            target.mkdir()
+            link = root / "link"
+            try:
+                link.symlink_to(target, target_is_directory=True)
+            except (NotImplementedError, OSError):
+                self.skipTest("symlinks are unavailable on this platform")
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "experiments/lsp/runners/run-agent.py"),
+                 "--condition", "A", "--task-id", "LSP-001",
+                 "--task-file", "experiments/lsp/tasks/tasks.jsonl",
+                 "--output-dir", str(link), "--agent-cmd", "python3 -c 'pass'",
+                 "--execute"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("symlink", proc.stderr)
+
+    def test_runner_timeout_records_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "timeout"
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "experiments/lsp/runners/run-agent.py"),
+                 "--condition", "A", "--task-id", "LSP-001",
+                 "--task-file", "experiments/lsp/tasks/tasks.jsonl",
+                 "--output-dir", str(output), "--agent-cmd",
+                 "python3 -c 'import time; time.sleep(2)'", "--execute", "--timeout", "0.1"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 124, proc.stdout + proc.stderr)
+            manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["status"], "timeout")
+
+    def test_runner_manifest_redacts_agent_executable_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "run"
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "experiments/lsp/runners/run-agent.py"),
+                 "--condition", "A", "--task-id", "LSP-001",
+                 "--task-file", "experiments/lsp/tasks/tasks.jsonl",
+                 "--output-dir", str(output), "--agent-cmd",
+                 f"{sys.executable} -c 'print(1)'", "--execute"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["agent"], Path(sys.executable).name)
+        self.assertNotIn(str(Path(sys.executable).parent), manifest["agent"])
+
+    def test_summary_rejects_negative_or_missing_row_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            negative = root / "negative.csv"
+            negative.write_text(
+                "study_id,condition,status,wall_seconds\n"
+                "s,A,completed,-1\n", encoding="utf-8"
+            )
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/summarize_results.py"),
+                 "--input", str(negative)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("not numeric", proc.stderr)
+            missing = root / "missing.csv"
+            missing.write_text(
+                "study_id,condition,status\n"
+                "s,A,completed\n"
+                "s,,timeout\n", encoding="utf-8"
+            )
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/summarize_results.py"),
+                 "--input", str(missing)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("missing condition", proc.stderr)
 
 
 if __name__ == "__main__":

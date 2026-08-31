@@ -13,6 +13,9 @@
 python3 scripts/validate_public_bundle.py
 python3 -m unittest discover -s tests -v
 git diff --check
+# 修改任何受审阅文件后，最后重生成发布清单，再重复上面的校验
+python3 scripts/write_public_manifest.py
+python3 scripts/validate_public_bundle.py
 ```
 
 不要把单次成功案例写成因果结论；请同时报告 adoption、后端健康、失败、

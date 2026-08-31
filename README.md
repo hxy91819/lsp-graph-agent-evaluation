@@ -15,7 +15,8 @@ Agent 试验中最有用的过程证据、结果统计、失败复盘和后续�
 Token 偶尔减少，都没有自动转化为更高的 patch 正确率、更低的总成本或更少的
 关键错误。
 
-这不是“LSP 对所有 Agent 都没用”的证明。它是一个范围受限的负结果：高词法
+这不是“LSP 对所有 Agent 都没用”的证明。它是一个范围受限、尚未看到稳定可归因收益的
+负结果；“适用范围窄”是当前部署工作假设：高词法
 噪声、高 fan-out 重构、未知入口、动态语言/运行时注册、弱模型、长期 warm
 session，以及把语义关系直接嵌入编辑/解码的 agent-native 设计，仍可能有明显
 价值。请先读 [`docs/findings.md`](docs/findings.md) 和
@@ -36,6 +37,8 @@ session，以及把语义关系直接嵌入编辑/解码的 agent-native 设计�
 第三方 wheel/venv 和供应商凭据**不在仓库中**。因此公开包可以复现协议、fixture
 和分析，而不能凭空复现私有仓 pilot 的每一字节；这一区别在
 [`docs/reproduction.md`](docs/reproduction.md) 中明确记录。
+本仓库也不分发或断言某个 pi 版本当前是否内置 LSP；历史 pi adapter 只作为私有 pilot
+的背景，公开 runner 是供应商无关的实验骨架。
 
 公开题目和 oracle 是透明的研究材料，不是盲测隔离。要测端到端 Agent 效果，评测者
 必须把 oracle、参考 hidden test 和其他条件结果放在 Agent 不可见的挂载中，并禁止
@@ -52,6 +55,10 @@ python3 -m unittest discover -s tests -v
 # 若修改了公开文件，发布前重新生成哈希清单
 python3 scripts/write_public_manifest.py
 ```
+
+只想验证本机语言服务器是否真正可用，可先运行离线 fake peer，或在本机安装后显式
+运行 [`docs/lsp-health.md`](docs/lsp-health.md) 中的 `gopls` probe；健康结果不能替代
+Agent 端到端 outcome 实验。
 
 真实 LLM 运行是显式、手动和有成本的，不会在 CI 中执行。最小流程、环境变量
 边界和失败分母见 [`experiments/lsp/README.md`](experiments/lsp/README.md)。

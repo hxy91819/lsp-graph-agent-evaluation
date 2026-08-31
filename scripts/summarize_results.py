@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 import statistics
 import sys
 from collections import defaultdict
@@ -33,6 +33,10 @@ NUMERIC = ("wall_seconds", "input_tokens", "output_tokens", "reasoning_tokens",
            "cache_read_tokens", "tool_result_tokens", "quality")
 INTEGER_METRICS = {"input_tokens", "output_tokens", "reasoning_tokens",
                    "cache_read_tokens", "tool_result_tokens"}
+STATUSES = {
+    "completed", "task_failure", "timeout", "schema_invalid", "provider_error",
+    "treatment_unavailable", "harness_invalid", "superseded",
+}
 
 
 def format_decimal(value: Decimal) -> str:
@@ -61,8 +65,14 @@ def make_summary(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     if not rows or not required.issubset(rows[0]):
         raise ValueError(f"CSV must include columns: {', '.join(sorted(required))}")
     groups: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
-    for row in rows:
-        groups[(row["study_id"], row["condition"])].append(row)
+    for row_no, row in enumerate(rows, 2):
+        for key in required:
+            value = row.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"row {row_no} has missing {key}")
+        if row["status"].strip() not in STATUSES:
+            raise ValueError(f"row {row_no} has invalid status: {row['status']!r}")
+        groups[(row["study_id"].strip(), row["condition"].strip())].append(row)
     output: list[dict[str, str]] = []
     for (study_id, condition), group in sorted(groups.items()):
         completed = sum(row.get("status") == "completed" for row in group)
@@ -70,16 +80,32 @@ def make_summary(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         for metric in NUMERIC:
             values: list[Decimal] = []
             for row in group:
-                raw = row.get(metric, "").strip()
+                raw_value = row.get(metric, "")
+                if raw_value is None:
+                    raw = ""
+                elif isinstance(raw_value, str):
+                    raw = raw_value.strip()
+                else:
+                    raise ValueError(f"{metric} must be text or empty: {raw_value!r}")
                 if raw in {"", "null", "unknown", "NA"}:
                     continue
                 try:
                     value = Decimal(raw)
-                    if not value.is_finite() or (metric in INTEGER_METRICS and value != value.to_integral_value()):
+                    if (not value.is_finite() or value < 0
+                            or (metric in INTEGER_METRICS
+                                and value != value.to_integral_value())):
                         raise ValueError
                     values.append(value)
                 except (InvalidOperation, ValueError) as exc:
                     raise ValueError(f"{metric} is not numeric: {raw!r}") from exc
+            # A local high-precision context keeps large provider counters exact
+            # while retaining Decimal-based arithmetic instead of binary floats.
+            with localcontext() as context:
+                context.prec = max(
+                    [100, *(max(1, len(value.as_tuple().digits)) for value in values)]
+                )
+                total = sum(values, Decimal(0)) if values else None
+                median = statistics.median(values) if values else None
             output.append({
                 "study_id": study_id,
                 "condition": condition,
@@ -88,8 +114,8 @@ def make_summary(rows: list[dict[str, str]]) -> list[dict[str, str]]:
                 "completed_n": str(completed),
                 "failed_n": str(failed),
                 "observed_n": str(len(values)),
-                "sum": "" if not values else format_decimal(sum(values, Decimal(0))),
-                "median": "" if not values else format_decimal(statistics.median(values)),
+                "sum": "" if total is None else format_decimal(total),
+                "median": "" if median is None else format_decimal(median),
             })
     return output
 
@@ -109,7 +135,7 @@ def main() -> int:
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(buffer.getvalue(), encoding="utf-8")
-            print(f"wrote {args.output}")
+            print(f"wrote {args.output.name}")
         else:
             sys.stdout.write(buffer.getvalue())
     except (OSError, ValueError) as exc:

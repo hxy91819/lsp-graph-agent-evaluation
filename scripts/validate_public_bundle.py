@@ -43,10 +43,13 @@ REQUIRED = (
     "docs/limitations-and-errata.md",
     "docs/gpt-pro-research-prompt.md",
     "docs/deepresearch.md",
+    "docs/lsp-health.md",
     "docs/sources.md",
     "schemas/run.schema.json",
     "schemas/task.schema.json",
     "schemas/manifest.schema.json",
+    "schemas/lsp-health.schema.json",
+    "scripts/lsp_health_probe.py",
     "data/claims.json",
     "data/lsp-pilot-summary.csv",
     "data/graph-studies-summary.csv",
@@ -55,11 +58,18 @@ REQUIRED = (
     "experiments/lsp/tasks/oracle.jsonl",
     "experiments/graph/tasks/tasks.jsonl",
     "experiments/graph/tasks/oracle.jsonl",
+    "tests/fixtures/fake_lsp_server.py",
+    "tests/test_lsp_health_probe.py",
 )
 
-SCHEMA_NAMES = tuple(
-    sorted(path.name for path in (Path(__file__).resolve().parents[1] / "schemas").glob("*.schema.json"))
-)
+# Keep these sets in sync with ``write_public_manifest.py``.  Cache directories
+# are excluded at any depth; runtime output roots are excluded only at the
+# repository root so a reviewed ``docs/raw`` file cannot evade the manifest.
+MANIFEST_EXCLUDED_ANY_LEVEL = {
+    ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"
+}
+MANIFEST_EXCLUDED_ROOT_DIRS = {".venv", "venv", "artifacts", "runs", "raw", "logs"}
+MANIFEST_NAME = "PUBLIC-MANIFEST.sha256"
 
 FORBIDDEN = (
     re.compile(r"(?i)(?:^|[^a-z])(?:ghp|github_pat)_[A-Za-z0-9_-]+"),
@@ -106,9 +116,9 @@ def check_jsonl(path: Path) -> int:
     return count
 
 
-def check_task_jsonl(path: Path) -> int:
-    """Require the public task contract, including its success criterion."""
-    count = 0
+def check_task_jsonl(path: Path) -> set[str]:
+    """Require the public task contract and return its unique task IDs."""
+    task_ids: set[str] = set()
     with path.open(encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, 1):
             if not line.strip():
@@ -123,10 +133,45 @@ def check_task_jsonl(path: Path) -> int:
             missing = sorted(required - value.keys())
             if missing:
                 raise ValueError(f"{path}:{line_no}: missing task fields: {', '.join(missing)}")
-            count += 1
-    if count == 0:
+            task_id = value["task_id"]
+            if not isinstance(task_id, str) or not task_id:
+                raise ValueError(f"{path}:{line_no}: task_id must be a non-empty string")
+            for field in ("stratum", "mode", "prompt", "success_contract"):
+                field_value = value[field]
+                if not isinstance(field_value, str) or not field_value.strip():
+                    raise ValueError(f"{path}:{line_no}: {field} must be a non-empty string")
+            if value["mode"] not in {"read", "write"}:
+                raise ValueError(f"{path}:{line_no}: mode must be read or write")
+            if task_id in task_ids:
+                raise ValueError(f"{path}:{line_no}: duplicate task_id: {task_id}")
+            task_ids.add(task_id)
+    if not task_ids:
         raise ValueError(f"{path}: JSONL is empty")
-    return count
+    return task_ids
+
+
+def check_oracle_jsonl(path: Path) -> set[str]:
+    """Require one unique task_id per oracle row for task/oracle joins."""
+    task_ids: set[str] = set()
+    with path.open(encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                value = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{line_no}: invalid JSON: {exc}") from exc
+            if not isinstance(value, dict):
+                raise ValueError(f"{path}:{line_no}: expected an object")
+            task_id = value.get("task_id")
+            if not isinstance(task_id, str) or not task_id:
+                raise ValueError(f"{path}:{line_no}: task_id must be a non-empty string")
+            if task_id in task_ids:
+                raise ValueError(f"{path}:{line_no}: duplicate task_id: {task_id}")
+            task_ids.add(task_id)
+    if not task_ids:
+        raise ValueError(f"{path}: JSONL is empty")
+    return task_ids
 
 
 def check_csv(path: Path) -> int:
@@ -145,7 +190,7 @@ def check_markdown_links(root: Path) -> list[str]:
     findings: list[str] = []
     link_pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
     for path in sorted(root.rglob("*.md")):
-        if ".git" in path.parts:
+        if ".git" in path.parts or path.is_symlink():
             continue
         try:
             content = path.read_text(encoding="utf-8")
@@ -156,13 +201,39 @@ def check_markdown_links(root: Path) -> list[str]:
             if not target or target.startswith(("http://", "https://", "mailto:")):
                 continue
             candidate = (path.parent / target).resolve()
+            try:
+                candidate.relative_to(root)
+            except ValueError:
+                findings.append(
+                    f"unsafe local Markdown link outside repository: "
+                    f"{path.relative_to(root)} -> {target}"
+                )
+                continue
             if not candidate.exists():
                 findings.append(f"broken local Markdown link: {path.relative_to(root)} -> {target}")
     return findings
 
 
+def iter_manifest_files(root: Path):
+    """Yield the exact regular-file set covered by the release manifest."""
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        relative = path.relative_to(root)
+        if (any(part in MANIFEST_EXCLUDED_ANY_LEVEL for part in relative.parts)
+                or (relative.parts and relative.parts[0] in MANIFEST_EXCLUDED_ROOT_DIRS)):
+            continue
+        if relative.as_posix() == MANIFEST_NAME:
+            continue
+        yield relative.as_posix(), path
+
+
 def check_public_manifest(root: Path) -> list[str]:
-    """Verify the reviewed-file hash manifest without following symlinks."""
+    """Verify the reviewed-file hash manifest without following symlinks.
+
+    The manifest is an exact release snapshot, rather than a hand-picked list:
+    an unlisted regular file would otherwise bypass the privacy review.
+    """
     manifest = root / "PUBLIC-MANIFEST.sha256"
     findings: list[str] = []
     seen: set[str] = set()
@@ -189,15 +260,20 @@ def check_public_manifest(root: Path) -> list[str]:
         actual = hashlib.sha256(path.read_bytes()).hexdigest()
         if actual != digest:
             findings.append(f"PUBLIC-MANIFEST.sha256:{line_no}: hash mismatch {relative}")
-    if "PUBLIC-MANIFEST.sha256" in seen:
-        findings.append("PUBLIC-MANIFEST.sha256 must not hash itself")
+    expected = {relative for relative, _ in iter_manifest_files(root)}
+    missing = sorted(expected - seen)
+    extra = sorted(seen - expected)
+    findings.extend(f"PUBLIC-MANIFEST.sha256: unlisted regular file {relative}" for relative in missing)
+    findings.extend(f"PUBLIC-MANIFEST.sha256: listed file is outside release set {relative}" for relative in extra)
+    if MANIFEST_NAME in seen:
+        findings.append(f"{MANIFEST_NAME} must not hash itself")
     return findings
 
 
 def check_text_privacy(root: Path) -> list[str]:
     findings: list[str] = []
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or ".git" in path.parts:
+        if not path.is_file() or path.is_symlink() or ".git" in path.parts:
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -210,9 +286,26 @@ def check_text_privacy(root: Path) -> list[str]:
     return findings
 
 
+def check_symlinks(root: Path) -> list[str]:
+    """Reject symlinks so a public checkout cannot hide an external target."""
+    return [
+        f"symlink is not allowed in public bundle: {path.relative_to(root)}"
+        for path in sorted(root.rglob("*"))
+        if path.is_symlink() and ".git" not in path.parts
+    ]
+
+
 def check_fixture(root: Path) -> None:
     fixture = root / "fixtures" / "go-navigation"
-    if not (fixture / "go.mod").is_file():
+    if fixture.is_symlink() or not fixture.is_dir():
+        raise ValueError("public Go fixture directory must be a real directory")
+    fixture_resolved = fixture.resolve()
+    try:
+        fixture_resolved.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("public Go fixture resolves outside repository") from exc
+    go_mod = fixture / "go.mod"
+    if go_mod.is_symlink() or not go_mod.is_file():
         raise ValueError("public Go fixture is missing go.mod")
     try:
         proc = subprocess.run(
@@ -237,7 +330,10 @@ def main() -> int:
         if not (root / relative).is_file():
             failures.append(f"missing required file: {relative}")
     if not failures:
-        json_files = [f"schemas/{name}" for name in SCHEMA_NAMES] + ["data/claims.json"]
+        schema_names = tuple(sorted(
+            path.name for path in (root / "schemas").glob("*.schema.json")
+        ))
+        json_files = [f"schemas/{name}" for name in schema_names] + ["data/claims.json"]
         for relative in json_files:
             try:
                 read_json(root / relative)
@@ -250,10 +346,20 @@ def main() -> int:
                 check_jsonl(root / relative)
             except (OSError, ValueError) as exc:
                 failures.append(str(exc))
-        for relative in ("experiments/lsp/tasks/tasks.jsonl",
-                         "experiments/graph/tasks/tasks.jsonl"):
+        for task_relative, oracle_relative in (
+            ("experiments/lsp/tasks/tasks.jsonl", "experiments/lsp/tasks/oracle.jsonl"),
+            ("experiments/graph/tasks/tasks.jsonl", "experiments/graph/tasks/oracle.jsonl"),
+        ):
             try:
-                check_task_jsonl(root / relative)
+                task_ids = check_task_jsonl(root / task_relative)
+                oracle_ids = check_oracle_jsonl(root / oracle_relative)
+                if task_ids != oracle_ids:
+                    missing = ", ".join(sorted(task_ids - oracle_ids)) or "(none)"
+                    extra = ", ".join(sorted(oracle_ids - task_ids)) or "(none)"
+                    raise ValueError(
+                        f"{task_relative}: task/oracle IDs differ; missing oracle: {missing}; "
+                        f"extra oracle: {extra}"
+                    )
             except (OSError, ValueError) as exc:
                 failures.append(str(exc))
         for relative in ("data/lsp-pilot-summary.csv", "data/graph-studies-summary.csv"):
@@ -261,13 +367,18 @@ def main() -> int:
                 check_csv(root / relative)
             except (OSError, ValueError) as exc:
                 failures.append(str(exc))
+        symlink_failures = check_symlinks(root)
+        failures.extend(symlink_failures)
         failures.extend(check_text_privacy(root))
         failures.extend(check_markdown_links(root))
         failures.extend(check_public_manifest(root))
-        try:
-            check_fixture(root)
-        except ValueError as exc:
-            failures.append(str(exc))
+        if not symlink_failures:
+            try:
+                check_fixture(root)
+            except ValueError as exc:
+                failures.append(str(exc))
+        else:
+            failures.append("skipped Go fixture execution because symlinks are present")
     if failures:
         print("PUBLIC BUNDLE: FAIL")
         for finding in failures:

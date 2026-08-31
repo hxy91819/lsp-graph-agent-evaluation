@@ -26,7 +26,7 @@
 | 3 | 无地标 issue-to-symbol | guidance 与 capability 正交 | LSP 是否改变发现而非只加调用 |
 | 4 | 动态 registry/反射/配置 | 有/无 compiler-test、静态图/源码 | 语义工具的盲区是否导致过度自信 |
 | 5 | cold vs warm、短 vs 长 session | 一次启动 vs 复用 server | 索引成本能否摊销 |
-| 6 | agent-native 批量/事务接口 | raw JSON-RPC vs bundle/inline/edit guard | 价值来自信息还是接口形状 |
+| 6 | agent-native 批量/preview-guarded 接口 | raw JSON-RPC vs bundle/inline/edit guard | 价值来自信息还是接口形状 |
 
 ## 对 pi 的实际建议
 

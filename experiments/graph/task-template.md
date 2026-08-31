@@ -1,6 +1,7 @@
 # Graph task template
 
-每个任务应同时提供给 baseline 和 graph 条件，并由独立 oracle 维护：
+每个任务应同时提供给 baseline 和 graph 条件，并由独立 oracle 维护。以下是设计模板，
+不是可直接执行的 runner 或 schema：
 
 ```yaml
 task_id: GRAPH-XXX

@@ -9,7 +9,7 @@
 
 Xu 的预印本把 `tokens-to-success` 和 LSP-vs-lexical 分离，使用多臂设计区分 grep、
 LSP、两者和强制 semantic。其摘要报告：符号明确的 localization 上强模型可能多耗
-Token；reference 任务 precision 提升不必带来 recall 或成本提升；在弱模型或高噪声
+Token；reference 任务 precision 提升不必带来 recall 提升或成本改善；在弱模型或高噪声
 切片观察到翻正迹象（不是普遍定律）；rename 还涉及 comments/strings 这类 LSP 语义
 边界外目标。
 
@@ -24,8 +24,9 @@ JetBrains 初始文章把 shell 调用显示成 IDE-native search，后续 corre
 
 ### CircleCI 与其他工程自测：正向边界
 
-CircleCI 在大型 Vue 高噪声、跨文件引用任务中报告了强制 LSP 可能减少工具输出或时间；
-这是一个厂商、小样本、强提示的正向边界。JetBrains 的 Java/Kotlin/IDE-search 叙述则
+CircleCI 在大型 Vue 跨文件引用任务中使用 `LSP-prefer` 指导；它报告 Opus 的工具输出/成本
+下降但总时长略升，Sonnet 的时长、成本和工具输出均下降。这是一个厂商、小样本、强提示的
+正向边界。JetBrains 的 Java/Kotlin/IDE-search 叙述则
 必须以 correction 后的 raw trace 为准，初始 shell/IDE 标签混淆使原先的因果 headline
 失效。总体上，这些材料说明“在特定边界有用”值得测量，不能证明 raw LSP 默认常驻有用。
 
@@ -36,7 +37,11 @@ CircleCI 在大型 Vue 高噪声、跨文件引用任务中报告了强制 LSP �
 - RepoGraph、LocAgent、CodeStruct、Repo Mind 和 Deep Agentic Search 说明结构化检索
   或全局上下文可能有价值，但多数不是 LSP，也不隔离 guidance、索引和动作空间。
 - Monitor-Guided Decoding、Typed Holes 和 compiler-feedback 工作把约束直接接入生成或
-  验证；它们是“深度集成可能有效”的反例，不是 optional JSON-RPC 的证据。
+  验证（其中部分并非 coding-Agent 端到端任务）；它们是“深度集成可能有效”的反例，
+  不是 optional JSON-RPC 的证据。
+- Lanser-CLI 的预印本进一步把 LSP/编译器结果包装成可回放的 selector、bundle、preview/
+  guarded/staged edit 和过程信号；这是“接口/编排形状可能是 treatment”的正向假设，不能与裸 LSP
+  availability 混为一谈。
 - LSP implementation/LSPFuzz/gopls 文献说明 server feature 覆盖、生命周期、缓存和
   协议健壮性是独立风险；LSPFuzz 主要支持协议/崩溃风险，不等于证明 semantic recall
   错误；协议本身也不承诺任务级 recall、freshness 或 patch correctness。

@@ -2,5 +2,6 @@
   "description": "Example only; verify the extension's schema and server readiness policy.",
   "autoStart": ["go"],
   "required_health": ["workspace_root", "initialize", "symbols", "definition", "references", "hover", "diagnostics"],
-  "on_failure": "mark_treatment_unavailable_and_fallback_to_rg"
+  "on_failure": "mark_treatment_unavailable_and_fallback_to_rg",
+  "fallback_note": "Record fallback explicitly; keep the attempt in the ITT denominator and never label it backend_valid or an LSP success."
 }

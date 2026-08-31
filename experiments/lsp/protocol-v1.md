@@ -27,8 +27,9 @@ turns、wall 和资源成本？
 | D | on | on | LSP 在同等 guidance 下的增量 |
 
 所有条件均可运行 `rg`/`find`/`read`/编译器/测试；禁止限制某一条件的命令数或读取量。
-LSP capability 通过环境/工具配置分配，不能只通过条件专属提示模拟；C/D 使用与 B/A
-等强的导航 guidance。`run-agent.py` 的 `assigned_lsp` 只是记录分配意图，不会替调用者
+LSP capability 通过环境/工具配置分配，不能只通过条件专属提示模拟；C 与 A 使用相同的
+无 guidance 字节，D 与 B 使用相同的 guidance 字节（应保存 prompt-parity hash）。
+`run-agent.py` 的 `assigned_lsp` 只是记录分配意图，不会替调用者
 打开或关闭工具；A/B 必须由外部 harness 显式禁用并审计，C/D 显式启用并记录 server/
 adapter/config hash。若四个条件复用同一 Agent 配置，就没有 2×2 capability 对照。
 若额外加入 LSP-specific guidance，必须作为独立 exploratory arm。
@@ -37,8 +38,10 @@ adapter/config hash。若四个条件复用同一 Agent 配置，就没有 2×2 
 
 ## 任务与重复
 
-使用 `tasks/tasks.jsonl` 的全部 strata。至少每个 task-condition 5 次，按任务 cluster
-做 bootstrap；随机化条件顺序，另分 cold（新 server/cache）与 warm（预热后批量）。
+使用 `tasks/tasks.jsonl` 的全部 strata。协议目标是至少每个 task-condition 5 次，按任务
+cluster 做 bootstrap；随机化条件顺序，另分 cold（新 server/cache）与 warm（预热后批量）。
+公开 `run-agent.py` 只包装一次显式 Agent 进程，不负责重复、随机化、反平衡或 cold/warm
+编排；若只运行一次，结果只能算示范性记录。
 正式题面不包含 oracle、其他条件结果或 hidden tests。
 
 ## Health gate
@@ -47,11 +50,14 @@ adapter/config hash。若四个条件复用同一 Agent 配置，就没有 2×2 
 references、hover、diagnostics。每项写入：
 
 ```json
-{"backend":"gopls","backend_valid":true,"fallback":false,"starting":false,
- "no_server":false,"empty":false,"error_class":null,"index_age_ms":123}
+{"seq":0,"kind":"lsp","at_ms":123,"attempted":true,"backend":"gopls",
+ "backend_valid":true,"fallback":false,"server_starting":false,"no_server":false,
+ "empty_result":false,"error_class":null,"index_age_ms":123}
 ```
 
-如果 backend 不可用，标记 `treatment_unavailable`；不得把 tree-sitter、server starting、
+每调用字段由 `schemas/event.schema.json` 约束；`schemas/health-gate.schema.json` 是
+整次 probe 的聚合门禁，不替代逐调用事件。若 backend 不可用，标记
+`treatment_unavailable`；不得把 tree-sitter、server starting、
 空结果或 wrapper 成功冒充语义成功。`autoStart` 只是启动提示，不是 readiness gate。
 
 ## 运行和记录
@@ -62,6 +68,7 @@ harness 在不泄漏 oracle 的前提下补齐）：
 ```text
 manifest.json       # schema/run.schema.json；assignment 与观测 telemetry 分开
 prompt.sha256       # 实际发送字节
+prompt.txt          # 实际发送的 prompt（公开/私有运行按隐私策略保存）
 stdout.txt/stderr.txt  # 非 shell runner 的原始进程输出
 events.jsonl        # harness 后处理；只保留相对路径、工具类别和结果摘要
 answer.raw.json
@@ -104,4 +111,7 @@ python3 experiments/lsp/runners/run-agent.py \
 ```
 
 上例默认是 dry-run；要实际执行，追加 `--execute`，且命令必须从 stdin 读取 prompt。
+执行会拒绝含有旧/未知文件的输出目录；可用 `--force` 覆盖五个已知运行文件，但更推荐
+每次使用新目录。超时会尝试终止 Agent 的进程组；外部 server、文件系统、网络和 oracle
+隔离仍由 harness 负责。
 脚本不会替你猜测 provider 参数，也不会上传结果。

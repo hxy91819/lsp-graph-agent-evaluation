@@ -80,7 +80,7 @@
 - 研究问题、estimand、主/次要终点和最小效应/等价区间；
 - source commit、依赖、模型、seed、prompt bytes、schema 和 runner hash；
 - baseline/treatment 唯一差异及 capability/guidance 是否拆开；
-- server health、backend、fallback、starting、空结果、错误和重索引；
+- server health、backend、fallback、server_starting、空结果、错误和重索引；
 - 随机化/反平衡、冷/热策略、隔离 worktree/container、资源快照；
 - 每次尝试（包括失败、超时、重试、superseded）唯一 ID 和完整状态；
 - 质量 oracle、盲评、行为/隐藏测试和 raw-vs-normalized 输出；

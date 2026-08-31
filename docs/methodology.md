@@ -56,11 +56,11 @@ LOC 不是充分的难度指标；应记录词法噪声、扇出、入口未知�
 references、hover 和 diagnostics 的 backend-valid probe。每次调用记录：
 
 ```text
-attempted | backend_valid | backend | fallback | starting | no_server |
-empty | error_class | response_bytes | server_id | index_age_ms
+attempted | backend_valid | backend | fallback | server_starting | no_server |
+empty_result | error_class | response_bytes | server_id | index_age_ms
 ```
 
-tree-sitter、starting、空结果和失败不能冒充有效语义 adoption。若健康门失败，按预先
+tree-sitter、server_starting、空结果和失败不能冒充有效语义 adoption。若健康门失败，按预先
 规则单列 treatment-unavailable，不静默换后端。
 
 ## 5. 隔离、随机化和失败规则

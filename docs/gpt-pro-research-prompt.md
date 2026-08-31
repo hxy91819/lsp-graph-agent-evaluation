@@ -90,7 +90,7 @@ health smoke 与正式 outcome 混淆、写入 build/test 过度解释，以及 
 
 主动尝试推翻“平均净增量很小”的假设，至少测试：同名/注释/字符串噪声、高 fan-out
 references/rename、未知入口、无可靠 compiler/test、弱模型、大 monorepo、长期 warm
-server、批量内联结果、事务 edit 和 decoding-time 约束。
+server、批量内联结果、preview/guarded/staged edit 和 decoding-time 约束。
 
 同时查错：semantic precision≠recall/patch correctness；tool bytes≠Agent 总 token；
 调用子集≠ITT；guidance bundle≠LSP 本身；health smoke≠任务效用；p>0.05≠零效应。

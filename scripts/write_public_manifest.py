@@ -3,7 +3,8 @@
 
 Definition:
     Hash every regular file below a repository root except generated/runtime
-    directories and the manifest itself. The output is suitable for checking
+    directories (cache names at any depth and runtime roots at the repository
+    root) and the manifest itself. The output is suitable for checking
     that a release checkout has not changed after review.
 
 Parameters:
@@ -27,8 +28,10 @@ import sys
 from pathlib import Path
 
 
-EXCLUDED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache",
-                 ".venv", "venv", "artifacts", "runs", "raw", "logs"}
+EXCLUDED_ANY_LEVEL = {
+    ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"
+}
+EXCLUDED_ROOT_DIRS = {".venv", "venv", "artifacts", "runs", "raw", "logs"}
 DEFAULT_NAME = "PUBLIC-MANIFEST.sha256"
 
 
@@ -50,11 +53,29 @@ def iter_files(root: Path, output: Path):
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.is_symlink():
             continue
-        if any(part in EXCLUDED_DIRS for part in path.relative_to(root).parts):
+        relative = path.relative_to(root)
+        if (any(part in EXCLUDED_ANY_LEVEL for part in relative.parts)
+                or (relative.parts and relative.parts[0] in EXCLUDED_ROOT_DIRS)):
             continue
         if path.resolve() == output_resolved:
             continue
         yield path
+
+
+def reject_symlink_components(path: Path) -> None:
+    """Reject an output path that could redirect a release write.
+
+    Check the lexical path before resolving it: resolving first would make an
+    existing symlink indistinguishable from its target and could overwrite a
+    different reviewed file (or a path outside the checkout).
+    """
+    current = path
+    while True:
+        if current.is_symlink():
+            raise ValueError(f"output path may not contain a symlink: {current}")
+        if current.parent == current:
+            return
+        current = current.parent
 
 
 def main() -> int:
@@ -63,10 +84,11 @@ def main() -> int:
     output = args.output or (root / DEFAULT_NAME)
     if not output.is_absolute():
         output = root / output
-    output = output.resolve()
     try:
         if not root.is_dir():
             raise ValueError(f"root is not a directory: {root}")
+        reject_symlink_components(output)
+        output = output.resolve()
         if not output.parent.resolve().is_relative_to(root):
             raise ValueError("output must be inside root")
         lines: list[str] = []
@@ -78,7 +100,7 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {output} ({len(lines)} files)")
+    print(f"wrote {output.name} ({len(lines)} files)")
     return 0
 
 
