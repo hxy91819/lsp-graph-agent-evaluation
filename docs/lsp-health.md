@@ -30,7 +30,7 @@ python3 scripts/lsp_health_probe.py \
 ```
 
 如果服务器命令不是 `gopls serve`，替换 `--` 后的 argv 即可。例如（`--root` 会成为
-服务器的 cwd，因此脚本路径使用从 fixture 根目录回到仓库根的相对路径）：
+服务器的 cwd；下面先构造绝对路径，也可以使用从 fixture 根回到仓库根的 `../../` 相对路径）：
 
 ```bash
 FAKE_SERVER="$(pwd)/tests/fixtures/fake_lsp_server.py"
